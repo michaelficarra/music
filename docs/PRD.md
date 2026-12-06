@@ -90,9 +90,23 @@ so an artist can always be dragged back out of a tier into it.
 
 Each **rank** (and the unranked area) shows a **count of the cards it currently contains** — its
 three rows summed, since the heading names the rank — displayed beneath the rank's letter and kept
-up to date as artists are moved. Every row is shown even when empty (§11), so all 19 are always
-available as drop targets; an **empty row is drawn shorter** than a full one, tall enough to drop
-onto but not the height of a card, so unused rows cost little of the board's length.
+up to date as artists are moved. In an expanded block every row is shown even when empty (§11), so
+each is available as a drop target; an **empty row is drawn shorter** than a full one, tall enough
+to drop onto but not the height of a card, so unused rows cost little of the board's length.
+
+**Clicking a block's heading collapses it** (any rank, or the unranked area), and clicking it again
+expands it. A collapsed block shows its cards on a **single line** — its `+` row's cards first,
+then the bare row's, then the `-` row's, each in name order — which **scrolls sideways** through
+any that do not fit, without affecting the page's vertical scrolling. At the block's right edge
+sits an **expand** control, which marks the block as collapsed and expands it as the heading does;
+an expanded block has none. The line is a **preview only**: its cards cannot be dragged or clicked
+(hovering still shows their tooltip), so to move one of them the block must be expanded first. A
+collapsed block is still a **drop target**, as a whole: an artist dropped anywhere on it lands in
+the rank's **bare** tier (`B`, never `B+` or `B-`), in F, or in the unranked area. Since the
+landing spot is usually out of sight, a drag over a collapsed block shows no preview of where the
+card will sit; the block is highlighted instead. **F starts collapsed** and every other block
+expanded; which blocks are collapsed is **remembered across page reloads**, and is independent of
+the arrangement (§6), so Reset leaves it alone.
 
 The set of tiers is fixed: users cannot add, rename, reorder, or remove tiers.
 
@@ -117,13 +131,15 @@ for an artist no longer shipped is simply ignored.
 - An artist is represented by a **card** showing its image (or a placeholder if it has none) and
   its name.
 - The user **drags a card** from one tier (or the unranked area) and drops it into another tier
-  or the unranked area. This works with both mouse and touch input. Dragging a card near the top or
-  bottom edge of the viewport **auto-scrolls** the board, so a card can be moved between tiers that
-  are far apart without scrolling first.
-- Alternatively, **clicking a card** opens a small **tier-selection dropdown** (every tier from S+
-  down to F, or **?** for unranked), which is focused immediately. **Save** and **Cancel** buttons sit below
-  it; pressing **Enter** saves and **Escape** cancels. Saving moves the artist to the chosen tier.
-  Clicking elsewhere, or starting to drag a card, dismisses the dropdown without changing the tier.
+  or the unranked area — or onto a collapsed block, which places it as §3 describes. This works
+  with both mouse and touch input. Dragging a card near the top or bottom edge of the viewport
+  **auto-scrolls** the board, so a card can be moved between tiers that are far apart without
+  scrolling first.
+- Alternatively, **clicking a card** (outside a collapsed block, §3) opens a small
+  **tier-selection dropdown** (every tier from S+ down to F, or **?** for unranked), which is
+  focused immediately. **Save** and **Cancel** buttons sit below it; pressing **Enter** saves and
+  **Escape** cancels. Saving moves the artist to the chosen tier. Clicking elsewhere, or starting
+  to drag a card, dismisses the dropdown without changing the tier.
 - **Hovering a card** reveals the artist's **tags** (§2) alongside its name, in the card's
   tooltip. An artist with no tags shows just its name.
 - After a move that changes an artist's tier (by drag or via the dropdown), a brief notification
@@ -136,7 +152,8 @@ for an artist no longer shipped is simply ignored.
   automatically as cards are moved, so the layout is predictable rather than reflecting drop order.
   This applies **live while dragging**: the dragged card previews at its alphabetical position in
   the tier currently under the cursor, rather than following the pointer's horizontal position, so
-  the preview shows where the card will actually land.
+  the preview shows where the card will actually land. (A collapsed block is highlighted instead,
+  §3.)
 
 ## 6. Persistence
 
@@ -193,6 +210,9 @@ throughout. (Where the viewer prefers reduced
 motion, the fly-in is skipped and the card is simply highlighted in place.) Because the reveal is
 otherwise purely visual, the chosen artist's name is also **announced to assistive technology** (a
 screen reader reads out the pick) on each press.
+
+If the picked artist is in a **collapsed block** (§3), that block **expands** — and stays expanded —
+so the pick is shown in place.
 
 **Two dropdowns and a tag filter** next to the button control how the pick is made — the **tier
 cutoff**, then the **filter**, then the **weighting intensity**:
@@ -530,7 +550,8 @@ it**, and viewing it changes nothing about tiers, the picker, or filters.
   shown. An artist whose image **fails to load** (e.g. a broken or removed URL) falls back to the
   same placeholder, so a dead link never shows a broken-image glyph.
 - **Empty tier:** the row is still displayed and is a valid drop target, drawn shorter than a
-  populated one (§3). A rank whose rows are all empty still shows its heading and its three rows.
+  populated one (§3). A rank whose rows are all empty still shows its heading and its three rows,
+  unless it is collapsed, when it is a single empty line that still accepts drops.
 - **Empty unranked area:** still displayed, as described in §3.
 - **No eligible artists for a pick:** handled as in §8.
 - **Map search matching nothing:** the suggestions say so plainly (§9.1). Below the three-character

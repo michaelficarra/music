@@ -1,5 +1,6 @@
 // Renders the tier board — one block per rank (S…F), each holding its +/bare/-
-// lanes, plus the unranked pool — and wires drag-and-drop via SortableJS.
+// lanes, plus the unranked pool — wires drag-and-drop via SortableJS, and lets
+// each block's heading collapse it to a single line of cards.
 
 import Sortable from "sortablejs";
 import { artists } from "./data";
@@ -13,11 +14,24 @@ import {
   TIERS,
   UNRANKED,
   baseTier,
+  blockOf,
   type Artist,
   type BaseTier,
+  type BlockKey,
   type Cutoff,
   type Slot,
 } from "./types";
+
+/**
+ * The icon on a collapsed block's expand button: three stacked chevrons
+ * pointing down. Drawn rather than typed, so its size and weight don't depend
+ * on which font happens to carry an arrow glyph. Hidden from assistive
+ * technology, since the button's own label names it.
+ */
+const EXPAND_ICON =
+  '<svg viewBox="0 0 24 32" aria-hidden="true" fill="none" stroke="currentColor" ' +
+  'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M5 5l7 6 7-6M5 14l7 6 7-6M5 23l7 6 7-6"/></svg>';
 
 /** A single tier change, reported to `onChange` so the page can offer an undo. */
 export interface MoveRecord {
@@ -102,9 +116,15 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
   const lists = new Map<Slot, HTMLElement>();
   // The blocks the board is actually built from — one per rank, plus the
   // unranked pool — each holding a single heading and the lanes beneath it.
-  const blocks = new Map<BaseTier | typeof UNRANKED, HTMLElement>();
-  const counts = new Map<BaseTier | typeof UNRANKED, HTMLElement>();
-  const lanesByBlock = new Map<BaseTier | typeof UNRANKED, Slot[]>();
+  const blocks = new Map<BlockKey, HTMLElement>();
+  const headings = new Map<BlockKey, HTMLButtonElement>();
+  const counts = new Map<BlockKey, HTMLElement>();
+  const lanesByBlock = new Map<BlockKey, Slot[]>();
+  // Each list's SortableJS instance, kept so collapsing a block can disable its lanes.
+  const sortables = new Map<Slot, Sortable>();
+
+  // The blocks currently collapsed to a single line, as last saved (F by default).
+  const collapsed = store.loadCollapsed();
 
   // In-flight pick presentation (the real card, its flying clone, and timers).
   let activeCard: HTMLElement | null = null;
@@ -140,19 +160,16 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
 
   /**
    * Build one block: a single heading on the left, and `lanes` stacked to its
-   * right — one drop list per lane, in the order given (best first).
+   * right — one drop list per lane, in the order given (best first). The heading
+   * is a button that collapses and expands the block (`setCollapsed`), and an
+   * expand button on the right, shown only while collapsed, expands it too.
    *
    * A rank is one block rather than three rows because its `+`, bare and `-`
    * lanes are one rank refined, not three separate ranks: the letter and the
    * count belong to the rank, and the lanes below the letter say which third of
    * it a card sits in by their position (PRD §3).
    */
-  function addBlock(
-    key: BaseTier | typeof UNRANKED,
-    label: string,
-    lanes: readonly Slot[],
-    title?: string,
-  ): void {
+  function addBlock(key: BlockKey, label: string, lanes: readonly Slot[], title?: string): void {
     const row = document.createElement("div");
     row.className = "tier-row";
     // The rank behind the block, which is what the stylesheet paints. Absent on
@@ -161,9 +178,14 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
     blocks.set(key, row);
     lanesByBlock.set(key, [...lanes]);
 
-    const heading = document.createElement("div");
+    const laneColumnId = `tier-lanes-${key}`;
+    const heading = document.createElement("button");
+    heading.type = "button";
     heading.className = "tier-label";
+    heading.setAttribute("aria-controls", laneColumnId);
     if (title !== undefined) heading.title = title;
+    heading.addEventListener("click", () => setCollapsed(key, !collapsed.has(key)));
+    headings.set(key, heading);
 
     const letter = document.createElement("span");
     letter.className = "tier-letter";
@@ -179,6 +201,7 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
 
     const laneColumn = document.createElement("div");
     laneColumn.className = "tier-lanes";
+    laneColumn.id = laneColumnId;
     for (const slot of lanes) {
       const list = document.createElement("div");
       list.className = "tier-list";
@@ -187,7 +210,23 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
       laneColumn.appendChild(list);
     }
 
-    row.append(heading, laneColumn);
+    // The sign that a block is collapsed, and a second way to open it (the
+    // stylesheet hides it while expanded).
+    const expandButton = document.createElement("button");
+    expandButton.type = "button";
+    expandButton.className = "tier-expand";
+    expandButton.innerHTML = EXPAND_ICON;
+    expandButton.setAttribute("aria-label", `Expand ${blockName(key)}`);
+    expandButton.setAttribute("aria-controls", laneColumnId);
+    expandButton.addEventListener("click", () => {
+      // The button vanishes as the block opens, so hand keyboard focus to the
+      // heading rather than letting it drop back to the page.
+      const hadFocus = document.activeElement === expandButton;
+      setCollapsed(key, false);
+      if (hadFocus) heading.focus();
+    });
+
+    row.append(heading, laneColumn, expandButton);
     container.appendChild(row);
   }
 
@@ -220,7 +259,9 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
   }
 
   // Refresh each block's counter: a rank's tally is its three lanes together,
-  // since the heading names the rank rather than any one of its rows.
+  // since the heading names the rank rather than any one of its rows. The
+  // heading's accessible name carries the count too, read as words rather than
+  // the letter and digits run together ("B25").
   function updateCounts(): void {
     for (const [key, count] of counts) {
       const held = (lanesByBlock.get(key) ?? []).reduce(
@@ -228,7 +269,40 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
         0,
       );
       count.textContent = String(held);
+      headings
+        .get(key)
+        ?.setAttribute(
+          "aria-label",
+          `${blockName(key)}, ${held} ${held === 1 ? "artist" : "artists"}`,
+        );
     }
+  }
+
+  /** How a block is named to assistive technology: its rank's letter, or "Unranked". */
+  function blockName(key: BlockKey): string {
+    return key === UNRANKED ? "Unranked" : key;
+  }
+
+  /**
+   * Collapse or expand a block (PRD §3). Collapsed, the stylesheet runs its
+   * lanes together into one line that scrolls sideways, and that line is a
+   * preview only: each lane's Sortable is disabled, which both stops its cards
+   * being dragged out and stops SortableJS inserting a dragged card into it.
+   * Drops onto the block are caught by the drop-target tracking below instead.
+   * `persist` is false only for the initial pass that applies the saved state.
+   */
+  function setCollapsed(key: BlockKey, value: boolean, persist = true): void {
+    if (value) collapsed.add(key);
+    else collapsed.delete(key);
+    blocks.get(key)?.classList.toggle("collapsed", value);
+    headings.get(key)?.setAttribute("aria-expanded", String(!value));
+    for (const slot of lanesByBlock.get(key) ?? []) sortables.get(slot)?.option("disabled", value);
+    if (persist) store.saveCollapsed(collapsed);
+  }
+
+  /** Whether the artist's card sits in a collapsed block, where it is a preview only. */
+  function isCollapsedArtist(name: string): boolean {
+    return collapsed.has(blockOf(store.currentSlot(name)));
   }
 
   // Build blocks: one per rank, each holding its +, bare and - lanes (F holds
@@ -250,6 +324,54 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
   const persistedPick = store.loadPickedName();
   if (persistedPick !== null) setLastPicked(persistedPick);
 
+  // --- Dropping onto a collapsed block. Its lanes are disabled, so SortableJS
+  // never moves the dragged card into it; instead, while a drag is in flight,
+  // the pointer is hit-tested against each collapsed block, and the one beneath
+  // it is marked as the drop target for onEnd to land the card in. Coordinates
+  // rather than event targets, because a touch pointer stays captured by the
+  // card it started on, and the dragged clone sits under the pointer.
+  let dropTarget: BlockKey | undefined;
+  let pointer: { x: number; y: number } | undefined;
+
+  function collapsedBlockAt(x: number, y: number): BlockKey | undefined {
+    for (const key of collapsed) {
+      const rect = blocks.get(key)?.getBoundingClientRect();
+      if (rect && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) return key;
+    }
+    return undefined;
+  }
+
+  // Move the .drop-target highlight to whichever collapsed block is now under
+  // the pointer (or clear it, once tracking has forgotten the pointer).
+  function updateDropTarget(): void {
+    const next = pointer === undefined ? undefined : collapsedBlockAt(pointer.x, pointer.y);
+    if (next === dropTarget) return;
+    if (dropTarget !== undefined) blocks.get(dropTarget)?.classList.remove("drop-target");
+    if (next !== undefined) blocks.get(next)?.classList.add("drop-target");
+    dropTarget = next;
+  }
+
+  function trackPointer(event: PointerEvent): void {
+    pointer = { x: event.clientX, y: event.clientY };
+    updateDropTarget();
+  }
+
+  function startDropTracking(): void {
+    document.addEventListener("pointermove", trackPointer);
+    // Auto-scroll slides the blocks under a pointer that is holding still.
+    window.addEventListener("scroll", updateDropTarget, { passive: true });
+  }
+
+  /** Stop tracking, returning the collapsed block the drag ended over, if any. */
+  function stopDropTracking(): BlockKey | undefined {
+    document.removeEventListener("pointermove", trackPointer);
+    window.removeEventListener("scroll", updateDropTarget);
+    const target = dropTarget;
+    pointer = undefined;
+    updateDropTarget();
+    return target;
+  }
+
   // One Sortable per list, all sharing a group so cards drag between any list.
   const options: Sortable.Options = {
     group: "artists",
@@ -267,7 +389,10 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
     scrollSensitivity: 80,
     scrollSpeed: 12,
     bubbleScroll: true,
-    onStart: () => closeEditor(),
+    onStart: () => {
+      closeEditor();
+      startDropTracking();
+    },
     // Keep the dragged card at its canonical (alphabetical) position in the list it
     // is over, instead of following the pointer's x, so the live drop preview shows
     // the real landing slot (the board is always sorted — PRD §5).
@@ -290,12 +415,16 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
       }, 0);
       const name = evt.item.dataset.artist;
       const from = (evt.from as HTMLElement).dataset.slot;
-      const to = (evt.to as HTMLElement).dataset.slot;
+      // A drop onto a collapsed block lands in the block's key, which is also its
+      // bare row (or the unranked pool). Otherwise the card stays in the list
+      // SortableJS left it in, which is the one the pointer last entered.
+      const to = stopDropTracking() ?? (evt.to as HTMLElement).dataset.slot;
       if (name !== undefined && to !== undefined) {
         store.setSlot(name, to as Slot);
         // SortableJS dropped the card wherever the pointer released; re-seat it
         // into the list's canonical name order (drop position is meaningless).
-        insertCardSorted(evt.to as HTMLElement, evt.item);
+        const list = lists.get(to as Slot);
+        if (list) insertCardSorted(list, evt.item);
         markMoved(name);
         updateCounts();
         // Only a cross-slot drop is a real change worth offering to undo; a
@@ -304,7 +433,10 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
       }
     },
   };
-  for (const list of lists.values()) new Sortable(list, options);
+  for (const [slot, list] of lists) sortables.set(slot, new Sortable(list, options));
+
+  // Apply the saved collapsed state, now that there are Sortables to disable.
+  for (const key of blocks.keys()) setCollapsed(key, collapsed.has(key), false);
 
   // --- Click-to-edit: a small tier-selection popup shown when a card is clicked.
   // Appended to <body> (not a tier row) so the rows' overflow:hidden can't clip it.
@@ -398,14 +530,14 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
   cancelButton.addEventListener("click", closeEditor);
 
   // One document-level handler: clicking a card opens (or moves) the editor to
-  // it; clicks inside the editor are left to its own controls; any other click
-  // closes the editor.
+  // it; clicks inside the editor are left to its own controls; any other click —
+  // including one on a collapsed block's preview card — closes the editor.
   document.addEventListener("click", (event) => {
     if (justDragged) return;
     const target = event.target as HTMLElement;
     if (editorEl.contains(target)) return;
     const card = target.closest<HTMLElement>(".card");
-    if (card && container.contains(card)) {
+    if (card && container.contains(card) && !isCollapsedArtist(card.dataset.artist ?? "")) {
       openEditor(card);
     } else {
       closeEditor();
@@ -457,6 +589,11 @@ export function createBoard(container: HTMLElement, onChange: (move?: MoveRecord
       // on the chosen card at the end.
       lastPickedCard?.classList.remove("last-picked");
       lastPickedCard = null;
+
+      // Reveal a pick in place: a collapsed block is opened (and kept open), so
+      // the card flies home to its real slot and wears its glow in full view.
+      const block = blockOf(store.currentSlot(name));
+      if (collapsed.has(block)) setCollapsed(block, false);
 
       // Bring the card into view so its final (landing) position is on-screen.
       card.scrollIntoView({ behavior: "auto", block: "center", inline: "center" });

@@ -9,13 +9,17 @@ import { baselineByName, originalRows, COLUMN } from "./data";
 import { serializeCsv } from "./csv";
 import { isFilterMode, type FilterMode } from "./filter";
 import { compareArtistNames } from "./sort";
-import { UNRANKED, isTier, type Slot } from "./types";
+import { BASE_TIERS, UNRANKED, isBlockKey, isTier, type BlockKey, type Slot } from "./types";
 
 const STORAGE_KEY = "artist-tier-list:v1";
 const SCHEME_KEY = "artist-tier-list:scheme";
 const PICKED_KEY = "artist-tier-list:picked";
 const FILTER_KEY = "artist-tier-list:filters";
 const FILTER_MODE_KEY = "artist-tier-list:filter-mode";
+const COLLAPSED_KEY = "artist-tier-list:collapsed";
+
+/** The blocks shown collapsed until the user expands or collapses any block (PRD §3). */
+const DEFAULT_COLLAPSED: readonly BlockKey[] = ["F"];
 
 interface Persisted {
   version: 1;
@@ -204,6 +208,32 @@ export function loadPickedName(): string | null {
 
 export function savePickedName(name: string): void {
   localStorage.setItem(PICKED_KEY, name);
+}
+
+/** Which board blocks are collapsed; `DEFAULT_COLLAPSED` until the user changes it. */
+export function loadCollapsed(): Set<BlockKey> {
+  const raw = localStorage.getItem(COLLAPSED_KEY);
+  if (raw === null) return new Set(DEFAULT_COLLAPSED);
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set(DEFAULT_COLLAPSED);
+    return new Set(parsed.filter(isBlockKey));
+  } catch {
+    return new Set(DEFAULT_COLLAPSED); // corrupt storage: fall back to the default
+  }
+}
+
+export function saveCollapsed(blocks: ReadonlySet<BlockKey>): void {
+  const boardOrder: readonly BlockKey[] = [...BASE_TIERS, UNRANKED];
+  const ordered = boardOrder.filter((key) => blocks.has(key));
+  const isDefault =
+    ordered.length === DEFAULT_COLLAPSED.length &&
+    DEFAULT_COLLAPSED.every((key) => blocks.has(key));
+  // An absent key means "the default", so only the default itself may clear it:
+  // an empty selection is written out as [] — removing the key instead would
+  // collapse F again on the next load.
+  if (isDefault) localStorage.removeItem(COLLAPSED_KEY);
+  else localStorage.setItem(COLLAPSED_KEY, JSON.stringify(ordered));
 }
 
 // Hydrate overrides from local storage on first import.

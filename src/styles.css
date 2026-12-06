@@ -56,6 +56,11 @@
   ::-webkit-scrollbar-track {
     background: transparent;
   }
+
+  /* The collapsed block's line has no scrollbar (see .tier-lanes below). */
+  .tier-row.collapsed .tier-lanes::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Removed from view but kept in the accessibility tree — used for the live region
@@ -343,18 +348,35 @@ button:disabled {
   min-height: calc(var(--card) + 1.4rem);
 }
 
+/* The block's heading, which is also the button that collapses and expands it
+   (board.ts setCollapsed). The button chrome is reset so it reads as the
+   coloured letter cell it always was; the pointer cursor and the hover tint are
+   what say it can be clicked. */
 .tier-label {
   flex: 0 0 44px;
   display: grid;
   place-items: start center; /* top-aligned, horizontally centred */
   align-content: start; /* pack rows at the top so the count hugs the letter */
-  padding-top: 0.4rem;
+  margin: 0;
+  padding: 0.4rem 0 0;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
   font-weight: 700;
+  color: inherit;
   background: #00000033;
-  /* Purely decorative letters: don't let them be selected or imply they're
-     interactive. */
   user-select: none;
-  cursor: default;
+  cursor: pointer;
+}
+
+.tier-label:hover {
+  filter: brightness(1.08);
+}
+
+/* Inset, because the row's overflow:hidden would clip an outline drawn outside. */
+.tier-label:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .tier-letter {
@@ -444,6 +466,106 @@ button:disabled {
    still costing well under a populated lane's height. */
 .tier-list:empty {
   min-height: 1.5rem;
+}
+
+/* A collapsed block: its lanes run together, best first, into one line of
+   cards that scrolls sideways through whatever does not fit. The line only
+   previews the block — board.ts disables its lanes, and drops onto it land via
+   .drop-target below — so the lanes lose their own padding, rules and
+   drop-band heights, and an empty one is removed rather than leaving a gap in
+   the line. The row keeps its one-card min-height, so a collapsed block with no
+   cards is still a full-size target. */
+.tier-row.collapsed .tier-lanes {
+  flex-direction: row;
+  gap: 0.3rem;
+  padding: var(--gap);
+  /* Sideways only, so a vertical wheel or swipe over the line still scrolls
+     the page. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* A sideways swipe that runs past either end of the line stops there rather
+     than carrying on into the browser's back/forward gesture. */
+  overscroll-behavior-x: contain;
+  /* No scrollbar: the line is scrolled by trackpad, Shift+wheel, swipe, or the
+     arrow keys once focused. */
+  scrollbar-width: none;
+}
+
+.tier-row.collapsed .tier-list {
+  flex: none;
+  flex-wrap: nowrap;
+  min-height: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+.tier-row.collapsed .tier-list:empty {
+  display: none;
+}
+
+/* A collapsed block's label on the right, mirroring its heading on the left: it
+   marks the block as collapsed, and expands it when clicked. A dark grey just
+   lighter than the block's panel rather than the rank's pastel, so it reads as
+   a control rather than a second heading. Hidden while the block is expanded,
+   when the heading is the way to collapse it. */
+.tier-expand {
+  flex: 0 0 36px;
+  display: none;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #3a3d46;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tier-row.collapsed .tier-expand {
+  display: grid;
+}
+
+/* Explicit colours rather than the heading's brightness filter, which barely
+   shows on a grey this dark. */
+.tier-expand:hover {
+  background: #454953;
+  color: var(--text);
+}
+
+.tier-expand svg {
+  width: 24px;
+  height: 32px;
+}
+
+/* Inset, like the heading's, so the row's overflow:hidden can't clip it. The
+   line takes focus in browsers that make a scroller with nothing focusable in
+   it a tab stop, so its arrow keys can scroll it. */
+.tier-expand:focus-visible,
+.tier-row.collapsed .tier-lanes:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Preview cards can't be dragged, so they don't offer the grab cursor, and
+   they hand touches back to the browser — every other card withholds them for
+   SortableJS — so a swipe that starts on one scrolls the line or the page. */
+.tier-row.collapsed .card {
+  cursor: default;
+  touch-action: auto;
+}
+
+/* The collapsed block a dragged card would land in if released now. */
+.tier-row.drop-target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* While a collapsed block is the target, hide the placeholder SortableJS leaves
+   in the last lane the pointer entered, since the card will not land there.
+   visibility rather than display, so that lane cannot reflow and slide the
+   target block out from under the pointer. */
+.board:has(.tier-row.drop-target) .card.sortable-ghost {
+  visibility: hidden;
 }
 
 .card {

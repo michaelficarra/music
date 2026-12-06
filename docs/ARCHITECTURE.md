@@ -35,7 +35,7 @@ static bundle plus a build-time-embedded copy of the artist data.
 │   ├── csv.ts               # RFC-4180 CSV parse/serialise (see §3)
 │   ├── data.ts              # Embeds data/artists.csv at build time → the static baseline
 │   ├── store.ts             # Local-storage overlay + diff (Reset/Save) logic
-│   ├── board.ts             # Renders rank blocks + unranked area, wires SortableJS
+│   ├── board.ts             # Renders rank blocks (collapsible) + unranked area, wires SortableJS
 │   ├── thumb.ts             # createThumb(): artist thumbnail/placeholder, shared by board + map
 │   ├── random.ts            # Weighting schemes + weighted random pick (see §6)
 │   ├── filter.ts            # matchesTags(): the 🎲 tag filter's matching rule (see §6)
@@ -285,7 +285,7 @@ local storage (name → tier overrides) ──overlay──▶ current arrangeme
 
 - **In memory:** the current arrangement is held as a `Map<ArtistName, Tier | UNRANKED>` plus the
   immutable baseline (roster, images, baseline tiers).
-- **Local storage** (`store.ts`) holds five independent keys:
+- **Local storage** (`store.ts`) holds six independent keys:
   - `artist-tier-list:v1` — the arrangement, as JSON:
     ```json
     { "version": 1, "assignments": { "Radiohead": "S-", "Nickelback": "E", ... } }
@@ -303,6 +303,11 @@ local storage (name → tier overrides) ──overlay──▶ current arrangeme
     exists in the roster; malformed entries read as no filter.
   - `artist-tier-list:filter-mode` — how the filter combines its tags: `all`, or absent for the
     default `any` (invalid values also read as `any`).
+  - `artist-tier-list:collapsed` — which board blocks are collapsed (PRD §3), as a JSON array of
+    block keys (`BlockKey`: a base rank or `unranked`) in board order. Absent means the default,
+    `["F"]`, so saving exactly the default removes the key — but an **empty** selection is written
+    as `[]`, since removing the key would read back as the default and collapse F again. Entries
+    that are not block keys are dropped on load; a corrupt or non-array value reads as the default.
 
   All but the first are independent UI preferences: they are never pruned against the baseline and
   do not affect the Reset/Save diff, which considers `assignments` only.
@@ -341,13 +346,41 @@ local storage (name → tier overrides) ──overlay──▶ current arrangeme
   No extra persisted state backs this — an undo is just another `store.setSlot`.
 - **Board DOM:** the board is built from **blocks**, not rows — one `.tier-row[data-base]` per base
   rank plus one for the unranked pool. Each holds a single `.tier-label` (the rank's letter and a
-  `.tier-count` summing its lanes) and a `.tier-lanes` column of `.tier-list[data-slot]` elements,
-  one per tier of that rank, best first (`addBlock` in `board.ts`). Keying the block on the *rank*
+  `.tier-count` summing its lanes), a `.tier-lanes` column of `.tier-list[data-slot]` elements,
+  one per tier of that rank, best first, and on the right a `.tier-expand` button (`addBlock` in
+  `board.ts`). Keying the block on the *rank*
   is what lets one CSS rule paint a rank's three lanes in its pastel, and what makes the picker's
   cutoff divider — reparented after a whole block — unable to land inside a rank. Lanes carry no
   label of their own: their order says which is which, `.tier-list + .tier-list` rules them apart,
   and `.tier-list:empty` collapses an unused one so twelve empty rows cost a band each rather than
   a card height each (PRD §3, §11).
+- **Collapsed blocks:** the `.tier-label` is a `<button>` (`aria-expanded`, `aria-controls` on the
+  block's `.tier-lanes`) that toggles the block through `setCollapsed` in `board.ts`, which updates
+  the `collapsed` set, the row's `.collapsed` class, and the saved key above. `.tier-row.collapsed`
+  turns `.tier-lanes` into a single `nowrap` row that scrolls horizontally with its scrollbar hidden
+  (`overflow-x: auto`, with `overflow-y: hidden` so a vertical wheel passes through to the page;
+  `scrollbar-width: none`, plus `::-webkit-scrollbar` in the legacy fallback), so the lanes run
+  together best first, with empty lanes `display: none` so they leave no gap. Its cards take back
+  the `touch-action` every other card withholds for SortableJS, so a swipe that starts on one scrolls
+  the line, and `overscroll-behavior-x: contain` stops a swipe past its end from becoming the
+  browser's back gesture.
+  The `.tier-expand` button, a grey label at the row's right edge drawn with an inline SVG icon and
+  hidden on expanded blocks by the stylesheet alone, expands the block too, handing keyboard focus
+  to the heading since the button vanishes as it is used.
+  The line is a preview only, so `setCollapsed` also **disables each lane's Sortable**
+  (`option("disabled", …)`, which is why `board.ts` keeps the instances in `sortables`): SortableJS
+  then ignores tap-start on its cards and refuses dragover into it, and the click-to-edit handler
+  skips any card whose block is collapsed. Dropping onto a collapsed block therefore cannot go
+  through SortableJS, which only ever inserts into an enabled list under the pointer — and the
+  landing spot is usually scrolled out of sight anyway. Instead, from `onStart` to `onEnd` a document
+  `pointermove` listener, plus a `scroll` listener for auto-scroll, hit-tests the pointer against
+  the **rects** of the collapsed blocks and marks the one beneath with `.drop-target`. Coordinates
+  rather than event targets, because a touch pointer stays implicitly captured by the card it began
+  on. `onEnd` then lands the card in that block's key — every `BlockKey` is also a `Slot`, the
+  rank's bare row or the unranked pool — in place of SortableJS's `evt.to`, which is wherever the
+  placeholder was left. A `:has(.drop-target)` rule hides that placeholder meanwhile, with
+  `visibility` rather than `display` so its lane cannot reflow and slide the target out from under
+  the pointer. `Board.present` expands the picked card's block if it is collapsed (PRD §8).
 - **Render order:** the board keeps every list (each tier and the unranked pool) in canonical name
   order via `insertCardSorted` (`board.ts`), which reuses `compareArtistNames` (`src/sort.ts`). It is
   applied on initial placement, on edit/undo/`Board.move`, and **live during a drag** via two
@@ -1042,7 +1075,7 @@ Details worth knowing before changing it:
 
 - **Vitest** unit tests for the pure logic: the tier scale itself in `src/types.test.ts` (that
   `TIERS` is `BASE_TIERS` expanded with `F` left unvaried, the position ordering, and the
-  rank/variant helpers), CSV parse/serialise round-trip (incl. quoting) in
+  rank/variant/block helpers), CSV parse/serialise round-trip (incl. quoting) in
   `src/csv.test.ts`, the overlay/diff/export in `src/store.test.ts` (run under the `jsdom`
   environment for `localStorage`), the weighting/selection in `src/random.test.ts`, the
   canonical name ordering in `src/sort.test.ts`, the ☁️ map's similarity model and layout in

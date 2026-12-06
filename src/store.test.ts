@@ -13,6 +13,7 @@ const ABASE = artists[0]!.baselineSlot;
 const B = artists[1]!.name;
 const BBASE = artists[1]!.baselineSlot;
 const STORAGE_KEY = "artist-tier-list:v1";
+const COLLAPSED_KEY = "artist-tier-list:collapsed";
 
 // A slot guaranteed to differ from a given baseline (so setSlot marks a change).
 const otherSlot = (base: Slot): Slot => (base === "S" ? "A" : "S");
@@ -198,6 +199,38 @@ describe("store", () => {
   it("ignores an invalid stored filter mode", () => {
     localStorage.setItem("artist-tier-list:filter-mode", "most");
     expect(store.loadFilterMode()).toBe("any");
+  });
+
+  it("collapses F by default", () => {
+    expect(store.loadCollapsed()).toEqual(new Set(["F"]));
+  });
+
+  it("remembers which blocks are collapsed, stored in board order", () => {
+    store.saveCollapsed(new Set([UNRANKED, "S", "C"]));
+    expect(store.loadCollapsed()).toEqual(new Set(["S", "C", UNRANKED]));
+    expect(JSON.parse(localStorage.getItem(COLLAPSED_KEY)!)).toEqual(["S", "C", UNRANKED]);
+  });
+
+  it("remembers that every block is expanded", () => {
+    // Removing the key would read back as the default, collapsing F again.
+    store.saveCollapsed(new Set());
+    expect(localStorage.getItem(COLLAPSED_KEY)).toBe("[]");
+    expect(store.loadCollapsed()).toEqual(new Set());
+  });
+
+  it("clears the collapsed storage when the default is restored", () => {
+    store.saveCollapsed(new Set(["S"]));
+    store.saveCollapsed(new Set(["F"]));
+    expect(localStorage.getItem(COLLAPSED_KEY)).toBeNull();
+  });
+
+  it("ignores corrupt or mistyped collapsed storage", () => {
+    localStorage.setItem(COLLAPSED_KEY, "not json");
+    expect(store.loadCollapsed()).toEqual(new Set(["F"]));
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify({ F: true }));
+    expect(store.loadCollapsed()).toEqual(new Set(["F"]));
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(["S", "Z", "B+", 5]));
+    expect(store.loadCollapsed()).toEqual(new Set(["S"]));
   });
 
   it("ignores corrupt or mistyped filter storage", () => {

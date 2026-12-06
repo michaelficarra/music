@@ -129,6 +129,22 @@ export const UNRANKED = "unranked";
 export type Slot = Tier | typeof UNRANKED;
 
 /**
+ * One block of the board: a base rank, holding its `+`, bare and `-` rows, or
+ * the unranked pool (PRD §3). Blocks are what the board builds, colours, and
+ * collapses, and what the 🎲 cutoff divider is drawn between.
+ *
+ * Every key is also a `Slot` — a rank's letter names its bare row, and the
+ * unranked pool is its own one — which is where an artist dropped onto a
+ * collapsed block lands.
+ */
+export type BlockKey = BaseTier | typeof UNRANKED;
+
+/** The block a slot sits in: "A+" → "A", and the unranked pool is its own block. */
+export function blockOf(slot: Slot): BlockKey {
+  return slot === UNRANKED ? UNRANKED : baseTier(slot);
+}
+
+/**
  * Picker-only sentinel for the 🎲 cutoff that draws from the whole roster (every
  * ranked tier *and* the unranked pool). Not a `Slot` — an artist is never placed
  * in "all"; it exists only as a tier-cutoff selection.
@@ -152,6 +168,11 @@ export function isTier(value: string): value is Tier {
 /** Narrowing guard: is an arbitrary string one of the base ranks? */
 export function isBaseTier(value: string): value is BaseTier {
   return (BASE_TIERS as readonly string[]).includes(value);
+}
+
+/** Narrowing guard: is an arbitrary value the key of a board block? */
+export function isBlockKey(value: unknown): value is BlockKey {
+  return value === UNRANKED || (typeof value === "string" && isBaseTier(value));
 }
 
 /** An artist as read from the static CSV baseline. */

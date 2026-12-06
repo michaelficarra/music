@@ -4,8 +4,11 @@ import {
   BOTTOM_POSITION,
   TIERS,
   TOP_POSITION,
+  UNRANKED,
   baseTier,
+  blockOf,
   isBaseTier,
+  isBlockKey,
   isTier,
   lowestVariant,
   tierPosition,
@@ -54,5 +57,18 @@ describe("the tier scale", () => {
     expect(isBaseTier("S-")).toBe(false);
     expect(isBaseTier("S")).toBe(true);
     for (const rank of BASE_TIERS) expect(isTier(rank)).toBe(true);
+  });
+
+  it("finds the board block a slot sits in", () => {
+    for (const tier of TIERS) expect(blockOf(tier)).toBe(baseTier(tier));
+    expect(blockOf(UNRANKED)).toBe(UNRANKED);
+  });
+
+  it("tells a block from a tier", () => {
+    for (const rank of BASE_TIERS) expect(isBlockKey(rank)).toBe(true);
+    expect(isBlockKey(UNRANKED)).toBe(true);
+    // A variant is a row within a block, not a block of its own.
+    expect(isBlockKey("B+")).toBe(false);
+    expect(isBlockKey("all")).toBe(false);
   });
 });
