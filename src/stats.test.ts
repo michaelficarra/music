@@ -864,8 +864,8 @@ describe("computeStats", () => {
     });
 
     it("spans only the tiers the board actually occupies", () => {
-      // F has been empty since the F-tier artists were removed; the gauges must
-      // not reserve a sixth of every track for it.
+      // An empty tier at either end must not claim a slice of every track, so
+      // the gauges span exactly the tiers someone occupies.
       const occupied = TIERS.filter((tier) =>
         roster.some((candidate) => candidate.baselineSlot === tier),
       );

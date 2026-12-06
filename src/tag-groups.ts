@@ -13,7 +13,7 @@ export interface TagGroup {
   tags: string[];
 }
 
-/** Era tags are recognised by shape ("1950s" … "2020s") rather than by their
+/** Era tags are recognised by shape ("1930s" … "2020s") rather than by their
     registry category, so a decade nobody has tagged yet still lands in the right
     group. Defined in tag-registry.ts — which needs it to exempt eras from the
     breadth rule and cannot import this module without a cycle — and re-exported

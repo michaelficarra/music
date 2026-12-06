@@ -81,7 +81,7 @@ Columns, in order:
   `pop punk;skate punk;anthemic choruses;male vocals;San Diego;2000s;Warped Tour`. Casing is
   natural: proper nouns and acronyms keep their capitals (`Warped Tour`, `EDM`, `J-pop`),
   everything else is lowercase. A row spans genre(s), Pandora-style musical qualities (vocal
-  style, instrumentation, mood, lyrics), region, the peak decade(s) (`1950s`…`2020s`), and
+  style, instrumentation, mood, lyrics), region, the peak decade(s) (`1930s`…`2020s`), and
   notable aspects (`side project`, `comedy`, `girl group`).
 
   Two rules govern how many tags a row carries and which ones:
@@ -729,10 +729,10 @@ dozen empty ones, and the "skip empty ranks above the first occupied" rule would
 into the favourite list behind the first occupied one.
 
 `positionFraction(position, range)` maps a placement onto a gauge track across the **occupied**
-span, not the theoretical 1..7⅓. The old absolute axis reserved a sixth of every track for `F`,
-which has held nobody since the F-tier artists were removed; with every tag's mean landing inside a
-tier and a half of every other, that forced a view-level rescale hack in `stats-view.ts` just to
-tell the rows apart. Deriving the ends from the data retires it.
+span, not the theoretical 1..7⅓. The old absolute axis reserved a sixth of every track for `F`
+even while nobody sat there; with every tag's mean landing inside a tier and a half of every other,
+that forced a view-level rescale hack in `stats-view.ts` just to tell the rows apart. Deriving the
+ends from the data retires it, and the track follows the board as the bottom tiers empty and refill.
 
 ### 8.2 Per-tag aggregates (`computeTagStats`)
 

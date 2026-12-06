@@ -195,11 +195,10 @@ export interface PositionRange {
 
 /**
  * Where a position sits along the gauge track, 0 at the lowest occupied tier
- * and 1 at the highest. Deliberately *not* the theoretical 1..7⅓ axis: with the
- * bottom tiers empty (F has held nobody since the F-tier artists were removed)
- * an absolute axis pins every marker into the same narrow band, which is what
- * drove the old view-level rescale hack. Deriving the ends from the data keeps
- * the track honest and widens automatically if the empty tiers refill.
+ * and 1 at the highest. Deliberately *not* the theoretical 1..7⅓ axis: whenever
+ * the bottom tiers sit empty, an absolute axis pins every marker into the same
+ * narrow band, which is what drove the old view-level rescale hack. Deriving the
+ * ends from the data keeps the track honest as tiers empty and refill.
  */
 export function positionFraction(position: number, range: PositionRange): number {
   if (range.high <= range.low) return 1; // a single occupied tier: everything is "the top"
@@ -1056,7 +1055,7 @@ export function computeStats(artists: readonly Artist[]): TierStats {
   // and stay out of every other statistic: they are numerous, well-supported,
   // and internally uniform enough to crowd the ranked lists out otherwise.
   // aggregateTags's canonical tag order is already chronological for
-  // decade-shaped names ("1950s" … "2020s" sort lexicographically).
+  // decade-shaped names ("1930s" … "2020s" sort lexicographically).
   const eras = stats.filter((stat) => isEraTag(stat.tag));
   const general = stats.filter((stat) => !isEraTag(stat.tag));
   return {
