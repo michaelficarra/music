@@ -432,6 +432,15 @@ The ☁️ map (PRD §9) is split like the picker: pure geometry in `cloud-layou
 tested in `src/cloud-layout.test.ts`), rendering and interaction in `cloud.ts`, and the
 full-screen `<dialog id="cloud-dialog">` shell in `index.html`.
 
+- **Roster**: `data.ts`'s **`mapArtists`** — every artist except the F tier, as `isOnMap`
+  (`cloud-layout.ts`) defines it. It reads `baselineSlot`, the shipped arrangement, rather than the
+  live board, for the reason the 📊 dialog does (§8): the two 📊 sections that report the map's
+  grouping (§8.3) filter by the same predicate, and their numbered families are the same
+  neighbourhoods only if both group the same artists. The layout functions themselves read no tier
+  and lay out whatever roster they are handed, so the filter lives with the callers that stand for
+  the map — `cloud.ts`, `allSoundTags` and those two sections — and the geometry stays testable on
+  any synthetic roster. Every similarity below (co-occurrence profiles, IDF) is therefore computed
+  over the map's artists alone.
 - **Tag set** (§3b): every step below reads an artist's **`soundTags`** — the genres and musical
   qualities among its specific tags. The map's whole claim is "these artists sound alike", so a
   shared country or decade must not contribute to it. Because the excluded categories are a third
@@ -590,8 +599,9 @@ means are pure and unit tested in `src/search.test.ts`; `cloud.ts` renders the r
 its inline ✕ and the suggestion listbox are static shell in `index.html`, grouped with the ✕ in a
 `.cloud-tools` corner container.
 
-- **The corpus** is one entry per artist plus one per **sound tag** (`buildSearchIndex`, reading
-  `data.ts`'s `allSoundTags`). Sound tags rather than `allTags`, and this is the one place the
+- **The corpus** is one entry per artist on the map plus one per **sound tag** those artists carry
+  (`buildSearchIndex` over `mapArtists`, reading `data.ts`'s `allSoundTags`, the union of their
+  `soundTags`). Sound tags rather than `allTags`, and this is the one place the
   four tag sets (§3b) are chosen *against* the "finding is what the broad set is for" rule: the
   spotlight's answer is a *place on this map*, and a region, decade or too-broad genre names no
   cluster to point at. Each entry's fold is precomputed, so a keystroke is one scoring pass rather
@@ -817,8 +827,10 @@ re-measured after a retag rather than remembered.
   first two steps of the map's layout without any geometry: genre scenes, then those agglomerated
   into ~√k families of related sound. Reused rather than reinvented so the 📊 dialog and the ☁️ map
   cannot disagree about the shape of one collection — a second clustering here would drift from the
-  one the user can actually see. Descriptive, so ungated: which artists group together is a fact
-  about their tags, with the tiers playing no part. On the shipped roster it yields 6 worlds over 41
+  one the user can actually see. For the same reason it groups the map's artists (§7): the ranked
+  roster narrowed by `isOnMap`, so the F tier is left out here as it is there. Descriptive, so
+  ungated: which artists group together is a fact about their tags, and a tier decides only whether
+  an artist is on the map, never where. On the shipped roster it yields 6 worlds over 41
   scenes, covering 244 of 245 ranked artists; the 1 unclaimed is reported rather than forced into a
   family. Worlds are named by listing their own scenes — an invented label like "synth pop and
   friends" would be a guess dressed as a finding — and each scene by its full name (`sceneName`,
@@ -848,8 +860,8 @@ re-measured after a retag rather than remembered.
   Reporting the measurement is the honest form of the same finding, and `stats.test.ts` pins
   r² < 0.1 on the real roster so that a data change making the tags genuinely predictive fails
   loudly rather than passing unnoticed.
-- **`rankIsolation`** ranks both ends by `kin` — how many other ranked artists carry at least
-  `KIN_SHARE` (½) of this artist's **sound tags**. A fraction rather than a fixed count, since tag
+- **`rankIsolation`** ranks both ends by `kin` — how many other ranked artists on the map
+  (`isOnMap`, as above) carry at least `KIN_SHARE` (½) of this artist's **sound tags**. A fraction rather than a fixed count, since tag
   counts vary widely from artist to artist (§3 sets no bound) and a flat threshold would make the
   sparsely-tagged look lonely for no reason but their sparseness. On the shipped roster
   it scores up to 44 at the crowded end and 0 at the lonely one, so it separates the lists as sharply

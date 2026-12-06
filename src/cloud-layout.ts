@@ -43,6 +43,20 @@ import { groupTags } from "./tag-groups";
 import { redundantTags } from "./tag-registry";
 import type { Artist } from "./types";
 
+/**
+ * Whether an artist is drawn on the ☁️ map: everyone except the F tier (PRD §9).
+ * Unranked artists stay, since they belong to the collection and simply await a
+ * place in it.
+ *
+ * Read from the shipped arrangement (`baselineSlot`), not the live board, for
+ * the same reason the 📊 statistics are: the sections there that report the
+ * map's grouping filter by this too, and both must group the same artists for
+ * their numbered families to be the same neighbourhoods. Nothing here reads it
+ * — the functions below lay out whatever roster they are given — so the callers
+ * that stand for the map apply it before handing a roster over.
+ */
+export const isOnMap = (artist: Artist): boolean => artist.baselineSlot !== "F";
+
 /** An artist's position on the map, within the unit square. */
 export interface CloudPoint {
   name: string;

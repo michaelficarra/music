@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeCloudLayout, type CloudLayout } from "./cloud-layout";
-import { allSoundTags, artists as roster } from "./data";
+import { allSoundTags, mapArtists } from "./data";
 import {
   MIN_QUERY_LENGTH,
   buildSearchIndex,
@@ -215,11 +215,12 @@ describe("resolveSpotlight", () => {
 // Invariants over the shipped roster, so a data change that breaks search is
 // caught in CI. The index is built once and shared.
 describe("on the real roster", () => {
-  const index = buildSearchIndex(roster, allSoundTags);
-  const layout = computeCloudLayout(roster);
+  // Built as cloud.ts builds them: over the artists the map draws.
+  const index = buildSearchIndex(mapArtists, allSoundTags);
+  const layout = computeCloudLayout(mapArtists);
 
-  it("indexes every artist and every sound tag", () => {
-    expect(index).toHaveLength(roster.length + allSoundTags.length);
+  it("indexes every artist on the map and every sound tag", () => {
+    expect(index).toHaveLength(mapArtists.length + allSoundTags.length);
   });
 
   it("offers no tag that nobody carries", () => {
@@ -246,7 +247,7 @@ describe("on the real roster", () => {
     // nobody would spotlight an empty map.
     for (const query of ["pop", "metal", "vocals", "synth", "rock"]) {
       for (const entry of searchTargets(index, query)) {
-        expect(resolveSpotlight(layout, roster, entry).artists.size).toBeGreaterThan(0);
+        expect(resolveSpotlight(layout, mapArtists, entry).artists.size).toBeGreaterThan(0);
       }
     }
   });

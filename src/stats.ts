@@ -42,7 +42,7 @@
 // the histogram and the favourite-tier boundary, which count whole ranks — see
 // RosterSummary.tierCounts and favouriteTiers for why.
 
-import { groupRoster, pairwiseSimilarities, sceneName } from "./cloud-layout";
+import { groupRoster, isOnMap, pairwiseSimilarities, sceneName } from "./cloud-layout";
 import { compareArtistNames } from "./sort";
 import { groupTags, isEraTag } from "./tag-groups";
 import {
@@ -775,16 +775,17 @@ export interface TasteWorlds {
  *
  * Delegated wholesale to `groupRoster` (cloud-layout.ts) so these are the *same*
  * neighbourhoods the ☁️ map draws — grouped, as the map is, on `soundTags`
- * alone. Two features describing the shape of one collection must not disagree
- * about what that shape is, and a second clustering invented here would
- * eventually drift from the one the user can see.
+ * alone, and over the artists it draws, so the F tier is left out here as it is
+ * there (`isOnMap`). Two features describing the shape of one collection must
+ * not disagree about what that shape is, and a second clustering invented here
+ * would eventually drift from the one the user can see.
  *
  * Purely descriptive, like `categoryComposition`: which artists group together
  * is a fact about their tags, with the tiers playing no part, so there is
  * nothing here for the significance gate to weigh.
  */
 export function rankTasteWorlds(artists: readonly Artist[]): TasteWorlds {
-  const ranked = artists.filter((artist) => artist.baselineSlot !== UNRANKED);
+  const ranked = artists.filter((artist) => artist.baselineSlot !== UNRANKED && isOnMap(artist));
   if (ranked.length === 0) return { worlds: [], loners: 0 };
   const { groups, loners } = groupRoster(ranked);
   return {
@@ -920,9 +921,11 @@ export interface IsolationRankings {
 }
 
 /**
- * Rank the ranked roster by how much company each artist keeps, reusing the
- * ☁️ map's tag-aware similarity matrix (cloud-layout.ts) rather than inventing
- * a second notion of similarity.
+ * Rank the ranked artists the ☁️ map draws — all but the F tier (`isOnMap`) —
+ * by how much company each keeps, reusing the map's tag-aware similarity matrix
+ * (cloud-layout.ts) rather than inventing a second notion of similarity. An
+ * artist off the map is neither listed nor anyone's company, or the kin
+ * figures would describe a map nobody can see.
  *
  * Kinship is the mean of an artist's few closest similarities, not its single
  * closest: one near-twin would otherwise make a genuinely unusual artist look
@@ -941,7 +944,7 @@ export function rankIsolation(
   artists: readonly Artist[],
   limit = ARTIST_LIST_LIMIT,
 ): IsolationRankings {
-  const ranked = artists.filter((artist) => artist.baselineSlot !== UNRANKED);
+  const ranked = artists.filter((artist) => artist.baselineSlot !== UNRANKED && isOnMap(artist));
   // Kinship needs at least one neighbour to average over.
   if (ranked.length <= 1) return { core: [], distinctive: [] };
 

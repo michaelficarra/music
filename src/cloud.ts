@@ -2,7 +2,7 @@
 // pannable, zoomable plane, clustered by tag similarity. The geometry comes
 // from cloud-layout.ts; this module renders it and drives the interaction.
 
-import { allSoundTags, artists } from "./data";
+import { allSoundTags, mapArtists } from "./data";
 import { computeCloudLayout, sceneName, type CloudCluster, type CloudLayout } from "./cloud-layout";
 import {
   buildSearchIndex,
@@ -310,11 +310,14 @@ export function createCloud(dialog: HTMLDialogElement): Cloud {
   function buildPlane(): void {
     plane = document.createElement("div");
     plane.className = "cloud-plane";
-    // One point per artist (roster order) plus the cluster rings; the world's
-    // px size maps the layout's minimum spacing exactly onto NODE_SPACING.
-    const built = computeCloudLayout(artists);
+    // One point per artist the map draws (`mapArtists`: everyone but the F
+    // tier, in roster order) plus the cluster rings; every per-artist loop below
+    // walks that same list, since the points are matched to it by index. The
+    // world's px size maps the layout's minimum spacing exactly onto
+    // NODE_SPACING.
+    const built = computeCloudLayout(mapArtists);
     layout = built;
-    searchIndex = buildSearchIndex(artists, allSoundTags);
+    searchIndex = buildSearchIndex(mapArtists, allSoundTags);
     world = NODE_SPACING / built.spacing;
     // The haze canvas goes into the viewport, before the plane, so it lies
     // behind everything. It is not on the plane: the plane is transformed, and
@@ -353,7 +356,7 @@ export function createCloud(dialog: HTMLDialogElement): Cloud {
     // deliberately alone, not forgotten. Its tooltip is the artist's own,
     // mirroring the cluster glows' explanations; the node above it carries the
     // same text, so nothing is lost where the two overlap.
-    artists.forEach((artist, i) => {
+    mapArtists.forEach((artist, i) => {
       if (clustered.has(artist.name)) return;
       const halo = document.createElement("div");
       halo.className = "cloud-ring";
@@ -366,7 +369,7 @@ export function createCloud(dialog: HTMLDialogElement): Cloud {
       haloByName.set(artist.name, halo);
       plane!.appendChild(halo);
     });
-    artists.forEach((artist, i) => {
+    mapArtists.forEach((artist, i) => {
       const node = document.createElement("div");
       node.className = "cloud-node";
       node.style.left = `${built.points[i]!.x * world}px`;
@@ -411,7 +414,7 @@ export function createCloud(dialog: HTMLDialogElement): Cloud {
     // takes the class itself.
     haze?.classList.toggle("spotlit", entry !== null);
     if (entry === null) return null;
-    const spotlight = resolveSpotlight(layout, artists, entry);
+    const spotlight = resolveSpotlight(layout, mapArtists, entry);
     for (const index of spotlight.clusters) {
       ringByCluster[index]?.classList.add("spotlit");
       // Cluster-mates the query did not name sit at the middle level: the point

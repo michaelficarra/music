@@ -271,9 +271,9 @@ picked (e.g. by being disabled).
 
 ## 9. Artist map (☁️)
 
-A **☁️** button opens a **full-screen map** of the roster: every artist's card (image — or the
-usual placeholder — and name) laid out on a two-dimensional plane, organised into **genre
-clusters** drawn from the artists' tags (§2).
+A **☁️** button opens a **full-screen map** of the roster: the card (image — or the usual
+placeholder — and name) of every artist outside the F tier, laid out on a two-dimensional plane,
+organised into **genre clusters** drawn from the artists' tags (§2).
 
 The map is a picture of how the collection **sounds**, so it reads only the tags that say so —
 genres and musical qualities — and a shared country, decade or notable aspect never brings two
@@ -313,11 +313,14 @@ is saying where the artist belongs, not everything true about it.
   identify a family and say nothing else: no hue ranks above another, and an artist in no family
   keeps the neutral light. Families are numbered in the same order the statistics (§10.3) list
   them, so the same neighbourhood is the same one in both.
-- The map shows **every artist**, regardless of tier placement, picker cutoff, or active tag
-  filter; artists are **spaced apart — never stacked on top of one another** — so every artist
-  stays individually visible.
+- The map shows **every artist except the F tier**, unranked artists included. Which artists are
+  in F is read from the **static arrangement** (the data shipped with the app), as the statistics
+  are (§10): moving an artist into or out of F on the board does not change the map until the
+  arrangement is exported (§7) and shipped. Nothing else narrows it: picker cutoff and active tag
+  filter play no part. Artists are **spaced apart — never stacked on top of one another** — so
+  every artist on the map stays individually visible.
 - The layout is **stable**: the same roster produces the same map on every open and across
-  reloads. Positions change only when the roster's tags change.
+  reloads. Positions change only when the shipped data changes the roster's tags or who is in F.
 - **Scrolling zooms** the map in and out, anchored on the pointer's position, between a
   whole-cloud overview and a close-up; on touch screens a **two-finger pinch zooms** the same
   way, anchored between the fingers (panning at the same time if the fingers travel together).
@@ -335,11 +338,12 @@ A **🔍 button beside the ✕** expands a **search field** for finding an artis
 too large to read at a glance. The button folds the field away again, as does leaving an empty
 field.
 
-- **What can be searched: every artist, and every tag that places an artist on the map** — the
-  genres and musical qualities the clusters are built from (§2). Regions, decades and notable
+- **What can be searched: every artist on the map, and every tag that places an artist on it** —
+  the genres and musical qualities the clusters are built from (§2). Regions, decades and notable
   aspects are deliberately **not** offered: the map groups nobody by them, so a country has no
-  neighbourhood to be shown, and neither do the tags too broad to distinguish anything. Artists
-  remain findable by name whatever their tags say.
+  neighbourhood to be shown, and neither do the tags too broad to distinguish anything. Nor is a
+  tag that only F-tier artists carry, since it would point at nobody. Artists on the map remain
+  findable by name whatever their tags say.
 - Suggestions appear **once three characters have been typed** — fewer matches most of the roster,
   which is a list rather than a suggestion — and are **fuzzy**: matching ignores case and accents,
   and the typed characters need only appear **in order**, not adjacently, so an abbreviation finds
@@ -489,17 +493,18 @@ dominant decade are deliberately *not* repeated here — each heads a section of
   into genre scenes, and those scenes into a handful of broader worlds, each named by the scenes it
   contains rather than by an invented label — and each scene by its own full name (§9), so a scene
   that took in artists from outside its defining genre is listed under all of the tags that put
-  them there. These are **the same neighbourhoods the ☁️ map draws**,
-  so the two features agree about the shape of the collection — and, like the map, they are built
-  from genre and musical-quality tags alone (§2). Artists belonging to no scene are counted out and
-  said so.
+  them there. These are **the same neighbourhoods the ☁️ map draws**, over the same artists — so
+  the F tier is left out here as it is there — and the two features agree about the shape of the
+  collection; like the map, they are built from genre and musical-quality tags alone (§2). Artists
+  belonging to no scene are counted out and said so.
 - **Your core sound** and **One of a kind** — the two ends of one ranking: the artists with the most
   company in the list, and those least like anything else in it. Both lead with the figure they are
   ordered by — **how many other artists carry at least half of this one's musical tags** — so the
   ordering is checkable, and share one bar scale so the lonely end reads as short beside the
   crowded one. Like the map they borrow their notion of likeness from, these two sections read
   genres and musical qualities only (§2): *one of a kind* means one of a kind to listen to, and the
-  only artist from a given country is not thereby unusual.
+  only artist from a given country is not thereby unusual. They also cover the map's artists only,
+  so an F-tier artist is neither listed nor counted as anyone's company.
   **Both sections state what that figure counts**, because at the lonely end it is routinely 0 for
   every row, and an unlabelled column of zeros reads as "shares no tags with anything", which is
   not what it means.

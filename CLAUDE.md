@@ -185,6 +185,8 @@ retag would demand:
   Two features describing one collection must not disagree about its shape — which extends to the
   figures such a section *prints*: `rankIsolation` ranks by musical company, so its kin count and
   its "rarest" caption read `soundTags` too, rather than explaining a musical ranking with a region.
+  It extends to *who* is grouped as well: the map leaves the F tier out, so any such section
+  filters by `isOnMap` exactly as `rankTasteWorlds` and `rankIsolation` do.
 - **Prefer a null result to a decorative one.** "Your tags explain 1% of your ranking" is a better
   line than a ranked list of noise.
 

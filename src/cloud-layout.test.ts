@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   computeCloudLayout,
   groupRoster,
+  isOnMap,
   pairwiseSimilarities,
   sceneName,
   type CloudCluster,
   type CloudPoint,
 } from "./cloud-layout";
-import { artists as roster } from "./data";
-import type { Artist } from "./types";
+import { artists as roster, mapArtists } from "./data";
+import { TIERS, UNRANKED, type Artist, type Slot } from "./types";
 
 /** A synthetic artist. `sound` defaults to `tags`, since most of these rosters
     are all genres and qualities anyway; the tests about what the map ignores
@@ -38,6 +39,16 @@ const punks = ["p1", "p2", "p3", "p4"].map((n) => artist(n, ["punk", "fast", "gu
 const emos = ["e1", "e2", "e3", "e4"].map((n) => artist(n, ["emo", "sad", "guitars"]));
 const ravers = ["r1", "r2", "r3", "r4"].map((n) => artist(n, ["rave", "synths", "loud"]));
 const families = [...punks, ...emos, ...ravers];
+
+describe("isOnMap", () => {
+  it("leaves out the F tier, and nobody else", () => {
+    // Unranked artists stay: they belong to the collection, just not yet placed.
+    const slots: Slot[] = [...TIERS, UNRANKED];
+    for (const slot of slots) {
+      expect(isOnMap({ ...artist("a", ["punk"]), baselineSlot: slot })).toBe(slot !== "F");
+    }
+  });
+});
 
 describe("pairwiseSimilarities", () => {
   it("gives identical tag sets similarity ≈ 1 and itself exactly 1", () => {
@@ -214,7 +225,13 @@ describe("computeCloudLayout", () => {
   // Invariant checks over the real shipped roster, so a data change that
   // breaks the layout is caught in CI. Computed once and shared.
   describe("on the real roster", () => {
-    const layout = computeCloudLayout(roster);
+    // What cloud.ts draws: the map's own roster, not the whole list.
+    const layout = computeCloudLayout(mapArtists);
+
+    it("draws the whole list except the F tier", () => {
+      expect(mapArtists.some((artist) => artist.baselineSlot === "F")).toBe(false);
+      expect(mapArtists).toHaveLength(roster.filter((a) => a.baselineSlot !== "F").length);
+    });
 
     it("keeps every pair of artists at least the published spacing apart", () => {
       const { points, spacing } = layout;
@@ -235,7 +252,7 @@ describe("computeCloudLayout", () => {
       // No artist sits in two clusters…
       expect(new Set(clustered).size).toBe(clustered.length);
       // …and the clusters absorb the large majority of the roster.
-      expect(clustered.length).toBeGreaterThan(roster.length * 0.7);
+      expect(clustered.length).toBeGreaterThan(mapArtists.length * 0.7);
     });
 
     it("draws disjoint rings that contain all of their members", () => {
@@ -261,7 +278,7 @@ describe("computeCloudLayout", () => {
     it("numbers the families exactly as groupRoster ranks them", () => {
       // The map tints a family by this rank, and 📊 lists the same families in
       // the same order, so the two must not disagree about which is which.
-      const { groups } = groupRoster(roster);
+      const { groups } = groupRoster(mapArtists);
       const members = new Map<number, string[]>();
       for (const cluster of layout.clusters) {
         members.set(cluster.family, [...(members.get(cluster.family) ?? []), ...cluster.members]);

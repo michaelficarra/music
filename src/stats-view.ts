@@ -634,8 +634,9 @@ function worldsExplainer(worlds: TasteWorlds): string {
   const base =
     "Above the level of any single tag: your artists gather into genre scenes, and those scenes " +
     "into a handful of broader worlds of related sound. These are the same neighbourhoods the ☁️ " +
-    "map draws — grouped, as it is, by what the artists play rather than where or when — so the " +
-    "two features agree about the shape of your collection.";
+    "map draws, over the same artists — everyone but the F tier — and grouped, as it is, by what " +
+    "the artists play rather than where or when, so the two features agree about the shape of " +
+    "your collection.";
   if (worlds.loners === 0) return base;
   // One loner is common on a well-clustered roster, so this sentence has to
   // read correctly in the singular.
@@ -743,7 +744,7 @@ function buildBody(body: HTMLElement): void {
         ),
         section(
           "Your core sound",
-          "The artists with the most company here — the centre of gravity everything else is arranged around. The count is how many of your other artists carry at least half of this one's musical tags: its genres and qualities, the same tags the ☁️ map arranges by. Where an artist is from and when it worked are left out — they say nothing about what it sounds like.",
+          "The artists with the most company here — the centre of gravity everything else is arranged around. The count is how many other artists on the ☁️ map carry at least half of this one's musical tags: its genres and qualities, the same tags the map arranges by. Where an artist is from and when it worked are left out — they say nothing about what it sounds like.",
           stats.isolation.core.map((artist) => isolationRow(artist, mostKin, false)),
           { rowsClass: "with-kin" },
         ),

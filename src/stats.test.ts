@@ -16,6 +16,7 @@ import {
   rankIsolation,
   measurePredictivePower,
   rankReliable,
+  rankTasteWorlds,
   rankVariable,
   tierBand,
   type TagStat,
@@ -590,6 +591,18 @@ describe("rankIsolation", () => {
     expect([...core, ...distinctive].map((a) => a.name)).not.toContain("ghost");
   });
 
+  it("leaves out the F tier, as the ☁️ map whose model it borrows does", () => {
+    // An artist the map does not draw is neither listed here nor counted as
+    // anyone's company, or the kin figures would describe a map nobody sees.
+    const { core, distinctive } = rankIsolation([
+      ...sceneAndStranger,
+      ...cohort("parked", "F", 3, ["emo", "pop punk", "male vocals"]),
+    ]);
+    const listed = [...core, ...distinctive].map((a) => a.name);
+    expect(listed.filter((name) => name.startsWith("parked"))).toEqual([]);
+    expect(core[0]!.kin).toBe(5);
+  });
+
   it("reads the same ranking from both ends", () => {
     // Seven ranked artists over an explicit limit of six — stated here rather
     // than taken from ARTIST_LIST_LIMIT, so retuning that constant cannot
@@ -604,6 +617,21 @@ describe("rankIsolation", () => {
   it("has nothing to say about a roster with no company in it", () => {
     expect(rankIsolation([])).toEqual({ core: [], distinctive: [] });
     expect(rankIsolation([artist("only", "S", ["emo"])])).toEqual({ core: [], distinctive: [] });
+  });
+});
+
+describe("rankTasteWorlds", () => {
+  it("groups exactly the artists the ☁️ map draws, leaving the F tier out", () => {
+    // These are the map's own neighbourhoods, numbered as the map numbers its
+    // families, so a scene made of F-tier artists must not surface here as a
+    // world the map never shows — nor swell the denominator of the shares.
+    const { worlds, loners } = rankTasteWorlds([
+      ...cohort("punk", "B", 4, ["punk", "fast", "guitars"]),
+      ...cohort("rave", "F", 4, ["rave", "synths", "loud"]),
+    ]);
+    const grouped = worlds.reduce((sum, world) => sum + world.count, 0);
+    expect(grouped + loners).toBe(4);
+    expect(worlds.reduce((sum, world) => sum + world.prevalence, 0) + loners / 4).toBeCloseTo(1);
   });
 });
 

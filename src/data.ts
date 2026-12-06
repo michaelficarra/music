@@ -2,6 +2,7 @@
 // read from data/artists.csv embedded at build time.
 
 import csvText from "../data/artists.csv?raw";
+import { isOnMap } from "./cloud-layout";
 import { parseCsv } from "./csv";
 import { compareArtistNames } from "./sort";
 import { broadTags, isSoundTag, withDerivedTags } from "./tag-registry";
@@ -86,16 +87,21 @@ export const allTags: readonly string[] = [...new Set(artists.flatMap((a) => a.t
   compareArtistNames,
 );
 
+/** The artists the ☁️ map draws, in CSV order: the roster minus the F tier
+    (`isOnMap`). */
+export const mapArtists: readonly Artist[] = artists.filter(isOnMap);
+
 /**
  * Every distinct tag that *places* an artist on the ☁️ map — the union of the
- * roster's `soundTags` — for the map's 🔍 search.
+ * map's artists' `soundTags` — for the map's 🔍 search.
  *
  * A strict subset of `allTags`, and deliberately so: the map is a picture of how
  * the collection sounds, so a region, decade or notable aspect groups nobody on
  * it and a too-broad genre groups everybody. Offering `Sweden` as something to
  * search for would promise a neighbourhood the map does not draw (ARCHITECTURE
- * §7a). Sorted like its neighbour above.
+ * §7a). For the same reason a genre only the F tier carries is left out: it
+ * would spotlight nobody. Sorted like its neighbour above.
  */
 export const allSoundTags: readonly string[] = [
-  ...new Set(artists.flatMap((a) => a.soundTags)),
+  ...new Set(mapArtists.flatMap((a) => a.soundTags)),
 ].sort(compareArtistNames);
